@@ -138,3 +138,55 @@ async def test_optional_structured_tool_error_injection():
     )
     structured = json.loads(sent[1]["body"])["result"]["structuredContent"]
     assert structured["error"]["code"] == "INVALID_ARGUMENT"
+
+
+def test_parse_allowed_hosts_accepts_extra_hosts_and_deduplicates():
+    from server import parse_allowed_hosts
+
+    hosts, origins = parse_allowed_hosts(8000, "linear, gateway-linear:9000, localhost:*, ")
+    assert "linear:8000" in hosts
+    assert "gateway-linear:9000" in hosts
+    assert hosts.count("localhost:*") == 1
+    assert "http://linear:8000" in origins
+    assert "http://gateway-linear:9000" in origins
+
+
+async def test_allowed_hosts_controls_dns_rebinding_host_header():
+    import httpx
+
+    from server import create_app
+    from src.linear import Linear, Settings
+
+    client = httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda request: httpx.Response(200, json={"data": {}}))
+    )
+    app = create_app(
+        Linear(Settings("", ""), client), port=8000, allowed_hosts_raw="gateway-linear"
+    )
+    init_body = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": {
+            "protocolVersion": "2025-11-25",
+            "capabilities": {},
+            "clientInfo": {"name": "test", "version": "1"},
+        },
+    }
+    headers = {"Accept": "application/json, text/event-stream"}
+    async with (
+        app.app.router.lifespan_context(app.app),
+        httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as http,
+    ):
+        allowed = await http.post(
+            "/mcp",
+            headers=headers | {"Host": "gateway-linear:8000"},
+            json=init_body,
+        )
+        assert allowed.status_code == 200
+        rejected = await http.post(
+            "/mcp",
+            headers=headers | {"Host": "evil.invalid:8000"},
+            json=init_body,
+        )
+        assert rejected.status_code == 421
