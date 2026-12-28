@@ -10,6 +10,7 @@ services:
     environment:
       LINEAR_API_KEY: ${LINEAR_API_KEY:?Set LINEAR_API_KEY in .env}
       LINEAR_WORKSPACE_ID: ${LINEAR_WORKSPACE_ID:-}
+      LINEAR_MCP_ALLOWED_HOSTS: ${LINEAR_MCP_ALLOWED_HOSTS:-}
       PORT: ${PORT:-8000}
     networks:
       - mcp

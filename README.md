@@ -51,7 +51,7 @@ Use [docker-compose.sidecar.yml](docker-compose.sidecar.yml) when your MCP clien
 docker compose -f docker-compose.sidecar.yml up -d
 ```
 
-When deploying multiple Linear instances in one Compose stack, give each service its own name, matching `hostname`, and dedicated `LINEAR_API_KEY` and `LINEAR_WORKSPACE_ID` environment variables.
+When deploying multiple Linear instances in one Compose stack, give each service its own name, matching `hostname` (or `LINEAR_MCP_ALLOWED_HOSTS`), and dedicated `LINEAR_API_KEY` and `LINEAR_WORKSPACE_ID` environment variables. If a gateway or Compose stack reaches the service under a DNS name that differs from the container `hostname`, add that name to `LINEAR_MCP_ALLOWED_HOSTS` (for example `LINEAR_MCP_ALLOWED_HOSTS=linear:8000`).
 
 The endpoint trusts connected clients. Keep access on loopback or a private agent network; use an authenticated TLS gateway for access from another host.
 
@@ -75,9 +75,10 @@ Configuration is read at startup. Recreate the container after changing its envi
 
 | Variable              | Default  | Meaning                                                                                        |
 | --------------------- | -------- | ---------------------------------------------------------------------------------------------- |
-| `LINEAR_API_KEY`      | Required | Personal Linear API key (`lin_api_...`)                                                        |
-| `LINEAR_WORKSPACE_ID` | Unset    | Expected Linear workspace UUID; required to enable Inbox, assigned-issue and upstream tools    |
-| `PORT`                | `8000`   | HTTP listening port (`1`–`65535`); the Compose templates use it for host mapping and health    |
+| `LINEAR_API_KEY`           | Required | Personal Linear API key (`lin_api_...`)                                                               |
+| `LINEAR_WORKSPACE_ID`      | Unset    | Expected Linear workspace UUID; required to enable Inbox, assigned-issue and upstream tools           |
+| `LINEAR_MCP_ALLOWED_HOSTS` | Unset    | Optional comma-separated extra `host` or `host:port` values allowed by DNS rebinding protection       |
+| `PORT`                     | `8000`   | HTTP listening port (`1`–`65535`); the Compose templates use it for host mapping and health           |
 
 ### Workspace verification and safety boundaries
 
@@ -120,7 +121,7 @@ Connected MCP clients receive server instructions, the four local helper tools a
 | `IDENTITY_NOT_CONFIGURED`              | Run `linear_identity` or `./get_workspace_id.sh`, set `LINEAR_WORKSPACE_ID`, and recreate              |
 | `IDENTITY_MISMATCH`                    | Confirm the API key belongs to the workspace UUID configured in `LINEAR_WORKSPACE_ID`                  |
 | `ACCESS_DENIED`                        | Verify the personal API key has not been revoked and retains workspace access                          |
-| `421 Misdirected Request` / Host error | Set the container `hostname` to match the Compose service DNS name (for example `hostname: linear-mcp`) |
+| `421 Misdirected Request` / Host error | Match the container `hostname` to the service DNS name or set `LINEAR_MCP_ALLOWED_HOSTS`               |
 | Client cannot connect                  | Verify the `/mcp` URL, service DNS, shared network, `PORT` value and loopback port binding             |
 | `RESPONSE_LIMIT`                       | Request a smaller `first` page size or narrower query filter                                           |
 
